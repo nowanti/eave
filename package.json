@@ -1,0 +1,20 @@
+{
+  "name": "eave",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "check:config": "node scripts/validate-config.ts",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "beta",
+    "@types/node": "^24.0.0",
+    "cf": "^1.0.0-rc.7",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}
