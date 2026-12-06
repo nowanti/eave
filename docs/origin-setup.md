@@ -75,7 +75,7 @@ The `public-cdn` and `signed-cdn` presets proxy requests (1 Worker request) to a
 ### Step B: Lock Down the Internal Origin with One WAF Rule
 For `signed-cdn` routes, prevent direct access to `r2-*.saas.example` from bypassing signature checks:
 
-1. Generate a high-entropy random secret and store it on the Worker via `cf`:
+1. Generate a high-entropy random secret and store it on the Worker via `cf` **before** sending traffic to `signed-cdn` (missing origin secrets fail closed with `500`):
    ```bash
    npx cf workers secrets put GATEWAY_ORIGIN_SECRET
    ```
@@ -87,7 +87,7 @@ For `signed-cdn` routes, prevent direct access to `r2-*.saas.example` from bypas
      ```
    - **Action**: `Block` (`403`)
 
-Because Cloudflare WAF evaluates **before** edge cache and R2 origin serving, external requests without `X-R2-Gateway-Secret` are blocked immediately, while authenticated requests from `eave` (with `?exp&sig&dl&scope` stripped) hit the native CDN cache and byte-range cache cleanly.
+Because Cloudflare WAF evaluates **before** edge cache and R2 origin serving, external requests without `X-R2-Gateway-Secret` are blocked immediately, while authenticated requests from `eave` (with `?exp&sig&dl&scope` stripped) hit the native CDN cache and byte-range cache cleanly. Upstream `3xx` redirects (other than `304`) are never followed and return `502 Bad Gateway` so neither the secret header nor the internal origin hostname can leak.
 
 ---
 

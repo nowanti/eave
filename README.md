@@ -36,7 +36,7 @@ Public responses (`public-binding` / `public-cdn`) follow one predictable preced
 2. Existing `Cache-Control` from R2 object metadata or upstream origin (e.g. `no-store` on `latest.json`)
 3. Fallback: `rule.defaultCacheControl ?? "public, max-age=300"` (5 minutes, **never auto-`immutable`**)
 
-- `4xx` / `5xx` responses never receive fallback public cache headers (preventing accidental long-term caching of 404/503).
+- `4xx` / `5xx` responses never receive fallback public cache headers (and binding `412` / `416` errors strip object metadata with `Cache-Control: no-store`, preventing accidental long-term caching of errors).
 - `304 Not Modified` preserves existing metadata / upstream headers instead of fabricating a fresh default TTL.
 - Only opt into `public, max-age=31536000, immutable` explicitly via object metadata or a versioned path override (`defaultCacheControl`) when URLs are guaranteed never to be overwritten.
 
@@ -60,7 +60,7 @@ export const ROUTES = {
 } satisfies Record<string, RouteConfig<BucketBindingKey>>;
 ```
 
-GitHub Actions automatically validates `routes.config.ts`, runs typechecks, unit tests, and `cf build` on push and pull requests; deployment (`cf deploy`) is triggered manually via `workflow_dispatch`.
+GitHub Actions automatically validates `routes.config.ts`, runs typechecks, unit tests, and `cf build` on push and pull requests; deployment (`cf deploy`) is triggered manually via `workflow_dispatch` on `main`.
 
 ## Local Development
 
@@ -90,6 +90,8 @@ const url = await signUrl({
 	downloadName: "节目 01.mp3", // UTF-8 filenames are encoded via RFC 5987
 });
 ```
+
+Both `paths` overrides and `scopePrefix` enforce path-segment boundaries (e.g. `/covers` matches `/covers` and `/covers/...`, never `/covers-private/...`).
 
 ## CI/CD Secrets
 
