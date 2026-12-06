@@ -1,5 +1,5 @@
 import type { AuthSuccess } from "../auth.ts";
-import { applyCacheAndDisposition, applyCorsHeaders } from "../headers.ts";
+import { applyCacheAndDisposition } from "../headers.ts";
 import type { GatewayEnv, RouteRule } from "../types.ts";
 
 type ParsedRange =
@@ -82,13 +82,9 @@ function buildObjectHeaders(
 	return headers;
 }
 
-function buildErrorHeaders(
-	rule: RouteRule,
-	extra?: Record<string, string>,
-): Headers {
+function buildErrorHeaders(extra?: Record<string, string>): Headers {
 	const headers = new Headers(extra);
 	headers.set("Cache-Control", "no-store");
-	applyCorsHeaders(headers, rule.cors);
 	return headers;
 }
 
@@ -189,7 +185,7 @@ export async function handleBindingBackend(
 		if (!matchesIfMatch(request.headers.get("if-match"), headObj.httpEtag)) {
 			return new Response(null, {
 				status: 412,
-				headers: buildErrorHeaders(rule),
+				headers: buildErrorHeaders(),
 			});
 		}
 
@@ -203,7 +199,7 @@ export async function handleBindingBackend(
 			if (parsed.kind === "unsatisfiable") {
 				return new Response("Range Not Satisfiable", {
 					status: 416,
-					headers: buildErrorHeaders(rule, {
+					headers: buildErrorHeaders({
 						"Content-Range": `bytes */${headObj.size}`,
 					}),
 				});
@@ -236,7 +232,7 @@ export async function handleBindingBackend(
 		const isPreconditionFailed =
 			request.headers.has("if-match") || request.headers.has("if-unmodified-since");
 		if (isPreconditionFailed) {
-			return new Response(null, { status: 412, headers: buildErrorHeaders(rule) });
+			return new Response(null, { status: 412, headers: buildErrorHeaders() });
 		}
 		const headers = buildObjectHeaders(object, rule, 304, auth);
 		return new Response(null, { status: 304, headers });

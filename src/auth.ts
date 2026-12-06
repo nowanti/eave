@@ -23,14 +23,6 @@ export type AuthResult = AuthSuccess | AuthFailure;
 
 const encoder = new TextEncoder();
 
-export function sanitizeDownloadFilename(name: string): string {
-	const cleaned = name
-		.replace(/[\r\n\0/\\]/g, "_")
-		.replace(/"/g, "'")
-		.trim();
-	return cleaned || "download";
-}
-
 export async function verifySignedRequest(
 	url: URL,
 	secret: string,

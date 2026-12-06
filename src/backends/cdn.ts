@@ -1,9 +1,5 @@
 import type { AuthSuccess } from "../auth.ts";
-import {
-	applyCacheAndDisposition,
-	applyCorsHeaders,
-	encodeKeyPath,
-} from "../headers.ts";
+import { applyCacheAndDisposition, encodeKeyPath } from "../headers.ts";
 import type { GatewayEnv, RouteRule } from "../types.ts";
 
 const FORWARDED_REQUEST_HEADERS = [
@@ -83,11 +79,9 @@ export async function handleCdnBackend(
 		upstreamResp.status < 400 &&
 		upstreamResp.status !== 304
 	) {
-		const headers = new Headers({ "Cache-Control": "no-store" });
-		applyCorsHeaders(headers, rule.cors);
 		return new Response("Bad Gateway: unexpected upstream redirect", {
 			status: 502,
-			headers,
+			headers: { "Cache-Control": "no-store" },
 		});
 	}
 

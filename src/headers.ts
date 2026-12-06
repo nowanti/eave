@@ -1,5 +1,4 @@
 import type { AuthSuccess } from "./auth.ts";
-import { sanitizeDownloadFilename } from "./auth.ts";
 import { type CorsConfig, isSignedPreset, type RouteRule } from "./types.ts";
 
 export const DEFAULT_PUBLIC_CACHE_CONTROL = "public, max-age=300";
@@ -64,6 +63,10 @@ export function joinKeyPrefix(relativePath: string, keyPrefix?: string): string 
 	return relativePath ? `${prefix}/${relativePath}` : prefix;
 }
 
+/**
+ * Segment-boundary prefix match. A prefix without a trailing "/" matches both
+ * the exact path (e.g. "/latest.json") and any subpath under it ("/latest.json/...").
+ */
 export function matchesPathPrefix(path: string, prefix: string): boolean {
 	if (!path.startsWith(prefix)) {
 		return false;
@@ -80,6 +83,14 @@ export function encodeKeyPath(key: string): string {
 		.split("/")
 		.map((seg) => encodeURIComponent(seg))
 		.join("/");
+}
+
+export function sanitizeDownloadFilename(name: string): string {
+	const cleaned = name
+		.replace(/[\r\n\0/\\]/g, "_")
+		.replace(/"/g, "'")
+		.trim();
+	return cleaned || "download";
 }
 
 export function buildContentDisposition(rawName: string): string {
@@ -115,7 +126,7 @@ export function applyCorsHeaders(headers: Headers, cors?: CorsConfig): void {
 	);
 	headers.set(
 		"Access-Control-Expose-Headers",
-		"Content-Length, Content-Range, ETag, Content-Disposition",
+		"Accept-Ranges, Content-Range, ETag, Content-Disposition",
 	);
 	if (cors.maxAge !== undefined) {
 		headers.set("Access-Control-Max-Age", String(cors.maxAge));
@@ -153,6 +164,4 @@ export function applyCacheAndDisposition(
 	if (isOk && auth?.dl) {
 		headers.set("Content-Disposition", buildContentDisposition(auth.dl));
 	}
-
-	applyCorsHeaders(headers, rule.cors);
 }

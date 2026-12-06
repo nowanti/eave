@@ -469,7 +469,7 @@ test("multi-domain and multi-prefix public-binding isolates CachedR2 calls via p
 	assert.equal(respA.headers.get("access-control-allow-origin"), "https://app.example.com");
 	assert.equal(
 		respA.headers.get("access-control-expose-headers"),
-		"Content-Length, Content-Range, ETag, Content-Disposition",
+		"Accept-Ranges, Content-Range, ETag, Content-Disposition",
 	);
 
 	const respB = await handler(
@@ -549,6 +549,20 @@ test("multi-domain and multi-prefix public-binding isolates CachedR2 calls via p
 		"https://app.example.com",
 	);
 	assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /Range/);
+
+	// private-binding 404 on a CORS-enabled route also carries CORS headers
+	const signedMissing = await signUrl({
+		host: "mixed.example.com",
+		path: "/private/does-not-exist.pdf",
+		secret: "priv-secret",
+		expiresAt: Math.floor(Date.now() / 1000) + 60,
+	});
+	const privateNotFound = await handler(new Request(signedMissing), env);
+	assert.equal(privateNotFound.status, 404);
+	assert.equal(
+		privateNotFound.headers.get("access-control-allow-origin"),
+		"https://app.example.com",
+	);
 });
 
 test("signed-cdn and public-cdn handle HMAC, UTF-8 download names, and non-2xx upstream status safely", async () => {

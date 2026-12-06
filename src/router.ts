@@ -11,6 +11,7 @@ import {
 } from "./headers.ts";
 import {
 	type CachedR2Props,
+	type CorsConfig,
 	type GatewayEnv,
 	isBindingPreset,
 	isSignedPreset,
@@ -66,6 +67,23 @@ function matchPathRule(route: RouteConfig, logicalPath: string): RouteRule {
 	return bestOverride ? { ...route, ...bestOverride } : route;
 }
 
+function withCors(
+	resp: Response,
+	method: string,
+	cors?: CorsConfig,
+): Response {
+	if (!cors) {
+		return resp;
+	}
+	const headers = new Headers(resp.headers);
+	applyCorsHeaders(headers, cors);
+	return new Response(method === "HEAD" ? null : resp.body, {
+		status: resp.status,
+		statusText: resp.statusText,
+		headers,
+	});
+}
+
 export function resolveRoute(
 	routes: Record<string, RouteConfig>,
 	hostname: string,
@@ -89,35 +107,28 @@ export function createGatewayHandler(
 	const fetchImpl = deps.fetchImpl ?? fetch;
 	const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
 
-	return async (request: Request, env: GatewayEnv): Promise<Response> => {
-		const url = new URL(request.url);
-		const hostRoute = findHostRoute(routes, url.hostname);
-		if (!hostRoute) {
-			return new Response(`Unknown host: ${url.hostname}`, { status: 404 });
-		}
-
-		const parsedPath = normalizeRequestPath(url.pathname);
-		if (!parsedPath.ok) {
-			return new Response("Bad Request", { status: parsedPath.status });
-		}
-
-		const rule = matchPathRule(hostRoute, parsedPath.logicalPath);
-
+	async function dispatchRule(
+		request: Request,
+		url: URL,
+		env: GatewayEnv,
+		rule: RouteRule,
+		decodedPathname: string,
+		relativePath: string,
+	): Promise<Response> {
 		if (request.method === "OPTIONS" && rule.cors) {
-			const headers = new Headers({
-				"Access-Control-Allow-Headers":
-					"Range, If-Range, If-None-Match, If-Modified-Since, If-Match, If-Unmodified-Since",
+			return new Response(null, {
+				status: 204,
+				headers: {
+					"Access-Control-Allow-Headers":
+						"Range, If-Range, If-None-Match, If-Modified-Since, If-Match, If-Unmodified-Since",
+				},
 			});
-			applyCorsHeaders(headers, rule.cors);
-			return new Response(null, { status: 204, headers });
 		}
 
 		if (request.method !== "GET" && request.method !== "HEAD") {
-			const headers = new Headers({ Allow: "GET, HEAD" });
-			applyCorsHeaders(headers, rule.cors);
 			return new Response("Method Not Allowed", {
 				status: 405,
-				headers,
+				headers: { Allow: "GET, HEAD" },
 			});
 		}
 
@@ -139,26 +150,22 @@ export function createGatewayHandler(
 				url,
 				secretValue,
 				now(),
-				parsedPath.decodedPathname,
+				decodedPathname,
 			);
 			if (!verified.ok) {
-				const headers = new Headers({ "Cache-Control": "private, no-store" });
-				applyCorsHeaders(headers, rule.cors);
 				return new Response(verified.reason, {
 					status: verified.status,
-					headers,
+					headers: { "Cache-Control": "private, no-store" },
 				});
 			}
 			auth = verified;
 		}
 
-		if (!parsedPath.relativePath) {
-			const headers = new Headers();
-			applyCorsHeaders(headers, rule.cors);
-			return new Response("Not Found", { status: 404, headers });
+		if (!relativePath) {
+			return new Response("Not Found", { status: 404 });
 		}
 
-		const key = joinKeyPrefix(parsedPath.relativePath, rule.keyPrefix);
+		const key = joinKeyPrefix(relativePath, rule.keyPrefix);
 
 		if (rule.preset === "public-binding" && deps.cachedR2) {
 			if (!rule.bucket) {
@@ -177,20 +184,10 @@ export function createGatewayHandler(
 				method: request.method,
 				headers: forwardHeaders,
 			});
-			const resp = await deps.cachedR2(internalReq, {
+			return deps.cachedR2(internalReq, {
 				bucket: rule.bucket,
 				defaultCacheControl: rule.defaultCacheControl,
 				overrideCacheControl: rule.overrideCacheControl,
-			});
-			if (!rule.cors) {
-				return resp;
-			}
-			const headers = new Headers(resp.headers);
-			applyCorsHeaders(headers, rule.cors);
-			return new Response(request.method === "HEAD" ? null : resp.body, {
-				status: resp.status,
-				statusText: resp.statusText,
-				headers,
 			});
 		}
 
@@ -198,5 +195,29 @@ export function createGatewayHandler(
 			return handleBindingBackend(request, key, env, rule, auth);
 		}
 		return handleCdnBackend(request, url.hostname, key, env, rule, auth, fetchImpl);
+	}
+
+	return async (request: Request, env: GatewayEnv): Promise<Response> => {
+		const url = new URL(request.url);
+		const hostRoute = findHostRoute(routes, url.hostname);
+		if (!hostRoute) {
+			return new Response(`Unknown host: ${url.hostname}`, { status: 404 });
+		}
+
+		const parsedPath = normalizeRequestPath(url.pathname);
+		if (!parsedPath.ok) {
+			return new Response("Bad Request", { status: parsedPath.status });
+		}
+
+		const rule = matchPathRule(hostRoute, parsedPath.logicalPath);
+		const resp = await dispatchRule(
+			request,
+			url,
+			env,
+			rule,
+			parsedPath.decodedPathname,
+			parsedPath.relativePath,
+		);
+		return withCors(resp, request.method, rule.cors);
 	};
 }
