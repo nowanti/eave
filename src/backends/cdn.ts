@@ -1,5 +1,9 @@
 import type { AuthSuccess } from "../auth.ts";
-import { applyCacheAndDisposition, encodeKeyPath } from "../headers.ts";
+import {
+	applyCacheAndDisposition,
+	applyCorsHeaders,
+	encodeKeyPath,
+} from "../headers.ts";
 import type { GatewayEnv, RouteRule } from "../types.ts";
 
 const FORWARDED_REQUEST_HEADERS = [
@@ -61,13 +65,31 @@ export async function handleCdnBackend(
 			rule.originSecretHeader ?? "X-R2-Gateway-Secret",
 			originSecret,
 		);
+	} else if (rule.preset === "signed-cdn") {
+		return new Response(
+			`Gateway misconfiguration: origin secret ${originSecretEnv} not provisioned`,
+			{ status: 500 },
+		);
 	}
 
 	const upstreamResp = await fetchImpl(upstreamUrl.toString(), {
 		method: request.method,
 		headers: upstreamHeaders,
-		redirect: "follow",
+		redirect: "manual",
 	});
+
+	if (
+		upstreamResp.status >= 300 &&
+		upstreamResp.status < 400 &&
+		upstreamResp.status !== 304
+	) {
+		const headers = new Headers({ "Cache-Control": "no-store" });
+		applyCorsHeaders(headers, rule.cors);
+		return new Response("Bad Gateway: unexpected upstream redirect", {
+			status: 502,
+			headers,
+		});
+	}
 
 	const respHeaders = new Headers(upstreamResp.headers);
 	applyCacheAndDisposition(respHeaders, rule, {

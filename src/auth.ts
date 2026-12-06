@@ -4,6 +4,7 @@ import {
 	importHmacKey,
 	type SignatureMode,
 } from "../sdk/sign-url.ts";
+import { matchesPathPrefix } from "./headers.ts";
 
 export interface AuthSuccess {
 	ok: true;
@@ -68,7 +69,7 @@ export async function verifySignedRequest(
 	let mode: SignatureMode = "exact";
 	let target = decodedPathname;
 	if (scope !== undefined) {
-		if (!scope.startsWith("/") || !decodedPathname.startsWith(scope)) {
+		if (!scope.startsWith("/") || !matchesPathPrefix(decodedPathname, scope)) {
 			return { ok: false, status: 403, reason: "Path outside signed scope" };
 		}
 		mode = "prefix";

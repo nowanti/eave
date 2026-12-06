@@ -64,6 +64,17 @@ export function joinKeyPrefix(relativePath: string, keyPrefix?: string): string 
 	return relativePath ? `${prefix}/${relativePath}` : prefix;
 }
 
+export function matchesPathPrefix(path: string, prefix: string): boolean {
+	if (!path.startsWith(prefix)) {
+		return false;
+	}
+	return (
+		prefix.endsWith("/") ||
+		path.length === prefix.length ||
+		path[prefix.length] === "/"
+	);
+}
+
 export function encodeKeyPath(key: string): string {
 	return key
 		.split("/")
@@ -101,6 +112,10 @@ export function applyCorsHeaders(headers: Headers, cors?: CorsConfig): void {
 	headers.set(
 		"Access-Control-Allow-Methods",
 		(cors.allowMethods ?? ["GET", "HEAD", "OPTIONS"]).join(", "),
+	);
+	headers.set(
+		"Access-Control-Expose-Headers",
+		"Content-Length, Content-Range, ETag, Content-Disposition",
 	);
 	if (cors.maxAge !== undefined) {
 		headers.set("Access-Control-Max-Age", String(cors.maxAge));

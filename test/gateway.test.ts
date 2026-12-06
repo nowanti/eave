@@ -101,7 +101,8 @@ const testRoutes: Record<string, RouteConfig> = {
 		origin: "https://r2-podcast.origin.example",
 		secret: "PODCAST_SIGN_KEY",
 		paths: {
-			"/covers/": { preset: "public-cdn" },
+			"/covers": { preset: "public-cdn" },
+			"/latest.json": { preset: "public-cdn" },
 		},
 	},
 	"private.example.com": {
@@ -148,6 +149,15 @@ test("resolveRoute normalizes paths, preserves directory prefix, and prevents en
 	assert.equal(
 		resolveRoute(testRoutes, "podcast.example.com", "/covers/")?.preset,
 		"public-cdn",
+	);
+	assert.equal(
+		resolveRoute(testRoutes, "podcast.example.com", "/latest.json")?.preset,
+		"public-cdn",
+	);
+	// Prefix without trailing slash must enforce segment boundary (not fail open)
+	assert.equal(
+		resolveRoute(testRoutes, "podcast.example.com", "/covers-private/ep1.mp3")?.preset,
+		"signed-cdn",
 	);
 	assert.equal(
 		resolveRoute(testRoutes, "podcast.example.com", "/episodes/ep1.mp3")?.preset,
@@ -221,6 +231,19 @@ test("signUrl and verifySignedRequest handle exact, prefix scope, UTF-8 dl, and 
 	const escapedScopeUrl = new URL(scopedUrl);
 	escapedScopeUrl.pathname = "/hls/ep02/seg-1.ts";
 	assert.equal((await verifySignedRequest(escapedScopeUrl, secret, now)).ok, false);
+
+	// Scope without trailing slash must enforce path segment boundary
+	const user1Scoped = await signUrl({
+		host: "podcast.example.com",
+		path: "/user1/a.mp3",
+		scopePrefix: "/user1",
+		secret,
+		expiresAt: now + 300,
+	});
+	assert.equal((await verifySignedRequest(new URL(user1Scoped), secret, now)).ok, true);
+	const user12Bypass = new URL(user1Scoped);
+	user12Bypass.pathname = "/user12/secret.mp3";
+	assert.equal((await verifySignedRequest(user12Bypass, secret, now)).ok, false);
 });
 
 test("public-binding preserves R2 metadata, defaults to 5m cache, serves Range 206, HEAD, 304 (including Range+If-None-Match), and 416", async () => {
@@ -243,6 +266,16 @@ test("public-binding preserves R2 metadata, defaults to 5m cache, serves Range 2
 				httpMetadata: {
 					contentType: "application/vnd.android.package-archive",
 					contentDisposition: 'attachment; filename="App-1.0.0.apk"',
+				},
+			},
+			"android/releases/34/immutable.bin": {
+				body: apkBytes,
+				httpEtag: '"etag-imm"',
+				uploaded: new Date("2026-11-23T08:02:34Z"),
+				httpMetadata: {
+					contentType: "application/octet-stream",
+					cacheControl: "public, max-age=31536000, immutable",
+					contentDisposition: 'attachment; filename="immutable.bin"',
 				},
 			},
 		}),
@@ -296,7 +329,35 @@ test("public-binding preserves R2 metadata, defaults to 5m cache, serves Range 2
 	assert.equal(rSuffix.headers.get("content-range"), "bytes 12-15/16");
 	assert.equal(await rSuffix.text(), "CDEF");
 
-	// 4. Range + matching If-None-Match -> 304 (RFC 9110 §13.2.2)
+	// 4. Range + If-Match mismatch -> 412 with clean error headers (no object metadata leaked)
+	const rangePrecondFail = await handler(
+		new Request("https://dl.example.com/android/releases/34/immutable.bin", {
+			headers: {
+				Range: "bytes=0-3",
+				"If-Match": '"wrong-etag"',
+			},
+		}),
+		env,
+	);
+	assert.equal(rangePrecondFail.status, 412);
+	assert.equal(rangePrecondFail.headers.get("cache-control"), "no-store");
+	assert.equal(rangePrecondFail.headers.get("content-type"), null);
+	assert.equal(rangePrecondFail.headers.get("content-disposition"), null);
+
+	// 4b. Range + matching If-Match -> 206
+	const rangePrecondOk = await handler(
+		new Request("https://dl.example.com/android/releases/34/immutable.bin", {
+			headers: {
+				Range: "bytes=0-3",
+				"If-Match": '"etag-imm"',
+			},
+		}),
+		env,
+	);
+	assert.equal(rangePrecondOk.status, 206);
+	assert.equal(await rangePrecondOk.text(), "0123");
+
+	// 4c. Range + matching If-None-Match -> 304 (RFC 9110 §13.2.2)
 	const rangeNotMod = await handler(
 		new Request("https://dl.example.com/android/releases/34/App-1.0.0.apk", {
 			headers: {
@@ -309,15 +370,18 @@ test("public-binding preserves R2 metadata, defaults to 5m cache, serves Range 2
 	assert.equal(rangeNotMod.status, 304);
 	assert.equal(rangeNotMod.headers.get("cache-control"), null);
 
-	// 5. Out-of-bounds Range -> 416
+	// 5. Out-of-bounds Range -> 416 with clean error headers (must not inherit immutable cache or object content-type)
 	const rBad = await handler(
-		new Request("https://dl.example.com/android/releases/34/App-1.0.0.apk", {
+		new Request("https://dl.example.com/android/releases/34/immutable.bin", {
 			headers: { Range: "bytes=100-200" },
 		}),
 		env,
 	);
 	assert.equal(rBad.status, 416);
 	assert.equal(rBad.headers.get("content-range"), "bytes */16");
+	assert.equal(rBad.headers.get("cache-control"), "no-store");
+	assert.match(rBad.headers.get("content-type") ?? "", /^text\/plain/);
+	assert.equal(rBad.headers.get("content-disposition"), null);
 
 	// 6. Conditional GET -> 304 preserving existing no-store metadata
 	const notMod = await handler(
@@ -403,6 +467,10 @@ test("multi-domain and multi-prefix public-binding isolates CachedR2 calls via p
 	assert.equal(respA.status, 200);
 	assert.equal(await respA.text(), '{"site":"A"}');
 	assert.equal(respA.headers.get("access-control-allow-origin"), "https://app.example.com");
+	assert.equal(
+		respA.headers.get("access-control-expose-headers"),
+		"Content-Length, Content-Range, ETag, Content-Disposition",
+	);
 
 	const respB = await handler(
 		new Request("https://other.example.com/index.json?utm=2"),
@@ -448,26 +516,58 @@ test("multi-domain and multi-prefix public-binding isolates CachedR2 calls via p
 		},
 	]);
 
-	// Encoded/double-slash bypass attempt against private prefix must be rejected without touching cachedR2
+	// Encoded/double-slash bypass attempt against private prefix must be rejected with CORS and without touching cachedR2
 	const bypassAttempt = await handler(
 		new Request("https://mixed.example.com/%70rivate/secret.pdf"),
 		env,
 	);
 	assert.equal(bypassAttempt.status, 403);
+	assert.equal(
+		bypassAttempt.headers.get("access-control-allow-origin"),
+		"https://app.example.com",
+	);
 	assert.equal(cachedCalls.length, 3);
+
+	// 405 and OPTIONS preflight also carry CORS headers
+	const methodNotAllowed = await handler(
+		new Request("https://mixed.example.com/index.json", { method: "DELETE" }),
+		env,
+	);
+	assert.equal(methodNotAllowed.status, 405);
+	assert.equal(
+		methodNotAllowed.headers.get("access-control-allow-origin"),
+		"https://app.example.com",
+	);
+
+	const preflight = await handler(
+		new Request("https://mixed.example.com/index.json", { method: "OPTIONS" }),
+		env,
+	);
+	assert.equal(preflight.status, 204);
+	assert.equal(
+		preflight.headers.get("access-control-allow-origin"),
+		"https://app.example.com",
+	);
+	assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /Range/);
 });
 
 test("signed-cdn and public-cdn handle HMAC, UTF-8 download names, and non-2xx upstream status safely", async () => {
 	const now = 1_800_000_000;
-	const calls: Array<{ url: string; headers: Headers }> = [];
+	const calls: Array<{ url: string; headers: Headers; redirect?: RequestInit["redirect"] }> = [];
 	const mockFetch: typeof fetch = async (input, init) => {
 		const url = typeof input === "string" ? input : input.toString();
-		calls.push({ url, headers: new Headers(init?.headers) });
+		calls.push({ url, headers: new Headers(init?.headers), redirect: init?.redirect });
 		if (url.endsWith("/covers/missing.jpg")) {
 			return new Response("Not Found", { status: 404 });
 		}
 		if (url.endsWith("/covers/error.jpg")) {
 			return new Response("Unavailable", { status: 503 });
+		}
+		if (url.endsWith("/covers/redirect.jpg")) {
+			return new Response(null, {
+				status: 302,
+				headers: { Location: "https://r2-podcast.origin.example/internal-target" },
+			});
 		}
 		if (url.endsWith("/covers/ok.jpg")) {
 			return new Response("JPG", {
@@ -519,6 +619,7 @@ test("signed-cdn and public-cdn handle HMAC, UTF-8 download names, and non-2xx u
 	assert.equal(okResp.status, 200);
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0].url, "https://r2-podcast.origin.example/episodes/ep01.mp3");
+	assert.equal(calls[0].redirect, "manual");
 	assert.equal(calls[0].headers.get("X-R2-Gateway-Secret"), "waf-shared-secret");
 	assert.equal(calls[0].headers.get("range"), "bytes=0-6");
 	assert.equal(okResp.headers.get("cache-control"), "private, no-store");
@@ -557,6 +658,24 @@ test("signed-cdn and public-cdn handle HMAC, UTF-8 download names, and non-2xx u
 	);
 	assert.equal(notModCover.status, 304);
 	assert.equal(notModCover.headers.get("cache-control"), null);
+
+	// Upstream 3xx redirect must map to 502 without leaking Location / internal origin
+	const redirectResp = await handler(
+		new Request("https://podcast.example.com/covers/redirect.jpg"),
+		env,
+	);
+	assert.equal(redirectResp.status, 502);
+	assert.equal(redirectResp.headers.get("location"), null);
+	assert.equal(redirectResp.headers.get("cache-control"), "no-store");
+
+	// signed-cdn missing GATEWAY_ORIGIN_SECRET must fail closed with 500 without calling upstream
+	const callsBeforeMissingSecret = calls.length;
+	const missingOriginSecretResp = await handler(
+		new Request(signedUtf8),
+		{ PODCAST_SIGN_KEY: "podcast-secret" },
+	);
+	assert.equal(missingOriginSecretResp.status, 500);
+	assert.equal(calls.length, callsBeforeMissingSecret);
 });
 
 test("private-binding requires valid signature and enforces private, no-store", async () => {

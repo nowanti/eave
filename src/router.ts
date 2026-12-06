@@ -6,6 +6,7 @@ import {
 	applyCorsHeaders,
 	encodeKeyPath,
 	joinKeyPrefix,
+	matchesPathPrefix,
 	normalizeRequestPath,
 } from "./headers.ts";
 import {
@@ -56,7 +57,7 @@ function matchPathRule(route: RouteConfig, logicalPath: string): RouteRule {
 	let bestPrefix = "";
 	let bestOverride: Partial<RouteRule> | undefined;
 	for (const [prefix, override] of Object.entries(route.paths)) {
-		if (logicalPath.startsWith(prefix) && prefix.length > bestPrefix.length) {
+		if (matchesPathPrefix(logicalPath, prefix) && prefix.length > bestPrefix.length) {
 			bestPrefix = prefix;
 			bestOverride = override;
 		}
@@ -103,15 +104,20 @@ export function createGatewayHandler(
 		const rule = matchPathRule(hostRoute, parsedPath.logicalPath);
 
 		if (request.method === "OPTIONS" && rule.cors) {
-			const headers = new Headers();
+			const headers = new Headers({
+				"Access-Control-Allow-Headers":
+					"Range, If-Range, If-None-Match, If-Modified-Since, If-Match, If-Unmodified-Since",
+			});
 			applyCorsHeaders(headers, rule.cors);
 			return new Response(null, { status: 204, headers });
 		}
 
 		if (request.method !== "GET" && request.method !== "HEAD") {
+			const headers = new Headers({ Allow: "GET, HEAD" });
+			applyCorsHeaders(headers, rule.cors);
 			return new Response("Method Not Allowed", {
 				status: 405,
-				headers: { Allow: "GET, HEAD" },
+				headers,
 			});
 		}
 
@@ -136,16 +142,20 @@ export function createGatewayHandler(
 				parsedPath.decodedPathname,
 			);
 			if (!verified.ok) {
+				const headers = new Headers({ "Cache-Control": "private, no-store" });
+				applyCorsHeaders(headers, rule.cors);
 				return new Response(verified.reason, {
 					status: verified.status,
-					headers: { "Cache-Control": "private, no-store" },
+					headers,
 				});
 			}
 			auth = verified;
 		}
 
 		if (!parsedPath.relativePath) {
-			return new Response("Not Found", { status: 404 });
+			const headers = new Headers();
+			applyCorsHeaders(headers, rule.cors);
+			return new Response("Not Found", { status: 404, headers });
 		}
 
 		const key = joinKeyPrefix(parsedPath.relativePath, rule.keyPrefix);

@@ -1,5 +1,5 @@
 import type { AuthSuccess } from "../auth.ts";
-import { applyCacheAndDisposition } from "../headers.ts";
+import { applyCacheAndDisposition, applyCorsHeaders } from "../headers.ts";
 import type { GatewayEnv, RouteRule } from "../types.ts";
 
 type ParsedRange =
@@ -82,8 +82,32 @@ function buildObjectHeaders(
 	return headers;
 }
 
+function buildErrorHeaders(
+	rule: RouteRule,
+	extra?: Record<string, string>,
+): Headers {
+	const headers = new Headers(extra);
+	headers.set("Cache-Control", "no-store");
+	applyCorsHeaders(headers, rule.cors);
+	return headers;
+}
+
 function hasR2Body(object: R2Object | R2ObjectBody): object is R2ObjectBody {
 	return "body" in object && object.body !== undefined;
+}
+
+function matchesIfMatch(header: string | null, httpEtag: string): boolean {
+	if (!header) {
+		return true;
+	}
+	const tags = header.split(",").map((v) => v.trim());
+	if (tags.includes("*")) {
+		return true;
+	}
+	if (httpEtag.startsWith("W/")) {
+		return false;
+	}
+	return tags.some((tag) => !tag.startsWith("W/") && tag === httpEtag);
 }
 
 function matchesIfNoneMatch(header: string | null, httpEtag: string): boolean {
@@ -161,7 +185,14 @@ export async function handleBindingBackend(
 			return new Response("Not Found", { status: 404 });
 		}
 
-		// RFC 9110 §13.2.2: evaluate If-None-Match before Range.
+		// RFC 9110 §13.2.2: evaluate If-Match (412) and If-None-Match (304) before Range.
+		if (!matchesIfMatch(request.headers.get("if-match"), headObj.httpEtag)) {
+			return new Response(null, {
+				status: 412,
+				headers: buildErrorHeaders(rule),
+			});
+		}
+
 		if (matchesIfNoneMatch(request.headers.get("if-none-match"), headObj.httpEtag)) {
 			const headers = buildObjectHeaders(headObj, rule, 304, auth);
 			return new Response(null, { status: 304, headers });
@@ -170,9 +201,12 @@ export async function handleBindingBackend(
 		if (matchesIfRange(request.headers.get("if-range"), headObj)) {
 			const parsed = parseSingleRange(rangeHeader, headObj.size);
 			if (parsed.kind === "unsatisfiable") {
-				const headers = buildObjectHeaders(headObj, rule, 416, auth);
-				headers.set("Content-Range", `bytes */${headObj.size}`);
-				return new Response("Range Not Satisfiable", { status: 416, headers });
+				return new Response("Range Not Satisfiable", {
+					status: 416,
+					headers: buildErrorHeaders(rule, {
+						"Content-Range": `bytes */${headObj.size}`,
+					}),
+				});
 			}
 
 			if (parsed.kind === "valid") {
@@ -201,9 +235,11 @@ export async function handleBindingBackend(
 	if (!hasR2Body(object)) {
 		const isPreconditionFailed =
 			request.headers.has("if-match") || request.headers.has("if-unmodified-since");
-		const status = isPreconditionFailed ? 412 : 304;
-		const headers = buildObjectHeaders(object, rule, status, auth);
-		return new Response(null, { status, headers });
+		if (isPreconditionFailed) {
+			return new Response(null, { status: 412, headers: buildErrorHeaders(rule) });
+		}
+		const headers = buildObjectHeaders(object, rule, 304, auth);
+		return new Response(null, { status: 304, headers });
 	}
 
 	const headers = buildObjectHeaders(object, rule, 200, auth);
