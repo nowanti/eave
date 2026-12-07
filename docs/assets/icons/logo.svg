@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="eave-cf-grad" x1="2" y1="6" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBAD41" />
+      <stop offset="52%" stop-color="#F6821F" />
+      <stop offset="100%" stop-color="#D95B00" />
+    </linearGradient>
+    <linearGradient id="eave-cf-accent" x1="6" y1="16" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6821F" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+  </defs>
+  <!-- Swept protective eave / edge roofline -->
+  <path
+    d="M3 15.5L16 5.5L29 15.5L26.4 18.7L16 10.7L5.6 18.7L3 15.5Z"
+    fill="url(#eave-cf-grad)"
+  />
+  <!-- Verified egress chevron & bucket core -->
+  <path
+    d="M8.5 20.8L16 15L23.5 20.8L21.3 23.5L16 19.4L10.7 23.5L8.5 20.8Z"
+    fill="url(#eave-cf-accent)"
+  />
+  <rect x="13.5" y="23.5" width="5" height="3.2" rx="1.2" fill="#F6821F" />
+</svg>

@@ -1,0 +1,25 @@
+brand:
+  name: EAVE
+  tagline: "**Edge Access & Verified Egress** — Declarative Cloudflare R2 edge gateway."
+  slogan: Config-as-code routing, stateless HMAC signing, and zero-Worker escape hatches.
+columns:
+  - title: Documentation
+    links:
+      - { label: Overview & Presets, url: /docs/overview/ }
+      - { label: Quickstart, url: /docs/quickstart/ }
+      - { label: Preferred IP (SaaS) Guide, url: /docs/guides/preferred-ip-saas/ }
+      - { label: Configuration Reference, url: /docs/configuration/ }
+      - { label: Origin & SaaS Guides, url: /docs/guides/ }
+      - { label: Signed URL SDK, url: /docs/sdk/ }
+      - { label: Security & Operations, url: /docs/operations/ }
+  - title: For AI Agents
+    links:
+      - { label: llms.txt, url: /llms.txt }
+      - { label: Full Docs (llms-full.txt), url: /docs/llms-full.txt }
+      - { label: Navigation JSON, url: /navigation.json }
+      - { label: Agent Skill (skill.md), url: /skill.md }
+  - title: Project
+    links:
+      - { label: GitHub Repository, url: https://github.com/nowanti/eave, external: true }
+      - { label: Cloudflare Workers, url: https://developers.cloudflare.com/workers/, external: true }
+      - { label: OINK Docs Theme, url: https://oink.pgsty.com/, external: true }

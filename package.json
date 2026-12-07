@@ -8,7 +8,10 @@
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "check:config": "node scripts/validate-config.ts",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "docs:dev": "hugo serve -s docs",
+    "docs:build": "hugo -s docs --cleanDestinationDir --gc --minify --environment production --printPathWarnings",
+    "docs:deploy": "npm run docs:build && (cd docs && ../node_modules/.bin/cf deploy public)"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "beta",

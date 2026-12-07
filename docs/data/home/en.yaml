@@ -1,0 +1,154 @@
+sections:
+  - hero
+  - metrics
+  - cards
+  - capabilities
+  - steps
+  - cta
+
+hero:
+  align: center
+  eyebrow: Cloudflare R2 · Self-Hosted Edge Download Gateway
+  title_lines:
+    - words:
+        - { text: One Gateway for R2 Delivery, }
+        - { text: 'Signed Links & Preferred IPs.' }
+  lead: Click "Use this template" on GitHub, edit routes.config.ts right in your browser, and connect Cloudflare Workers Builds — zero local setup required. One Worker handles multiple domains, public downloads, expiring HMAC links, private buckets, and preferred IPs, with automatic deploys on every push.
+  note: Built on the official Cloudflare CLI (cf) · Human & AI-ready docs (/llms.txt · /skill.md)
+  note_icon: fa-solid fa-bolt
+  actions:
+    - { label: 5-Minute Quickstart, url: docs/quickstart/, icon: fa-solid fa-rocket, style: primary }
+    - { label: Preferred IP (SaaS) Guide, url: docs/guides/preferred-ip-saas/, icon: fa-solid fa-bolt, style: ghost }
+    - { label: Choose a Mode, url: docs/overview/, icon: fa-solid fa-compass, style: ghost }
+
+metrics:
+  eyebrow: By Design
+  title: Zero runtime dependencies, transparent request cost
+  items:
+    - { value: 4, label: Ready-to-Use Modes }
+    - { value: 0, label: Runtime Dependencies }
+    - { value: 0, suffix: '–2', label: Worker Reqs / Download }
+    - { value: 512, suffix: ' MB', label: Edge Cacheable Object Cap }
+
+cards:
+  eyebrow: Four Modes
+  title: Pick the mode that fits your bucket
+  desc: Every mode works both with standard Cloudflare DNS and behind Cloudflare for SaaS preferred IPs or preferred CNAMEs.
+  columns: 4
+  link_label: Compare all modes
+  items:
+    - title: Public · Zero Origin Setup
+      meta: public-binding · No extra domain
+      icon: fa-solid fa-layer-group
+      desc: Don't want to manage internal origin domains or WAF rules? Serve multiple public buckets via R2 Binding with isolated edge cache.
+      url: docs/overview/#presets
+    - title: Public · Existing Origin
+      meta: public-cdn · 1 Worker req
+      icon: fa-solid fa-globe
+      desc: Already have an R2 Custom Domain or HTTPS origin? Layer EAVE prefix mapping, unified CORS, and Cache-Control policies on top.
+      url: docs/overview/#presets
+    - title: Expiring Links · Shared CDN
+      meta: signed-cdn · 1 Worker req
+      icon: fa-solid fa-signature
+      desc: Ideal for podcasts, courses, and paid media. Verify stateless HMAC links while every user shares the same upstream CDN & range cache.
+      url: docs/overview/#presets
+    - title: Strictly Private · Zero Exposure
+      meta: private-binding · 1 Worker req
+      icon: fa-solid fa-lock
+      desc: Keep your bucket off the public internet completely. Stream directly from R2 Binding only when a valid HMAC signature is present.
+      url: docs/overview/#presets
+
+capabilities:
+  eyebrow: Core Capabilities
+  title: From single-domain setup to preferred-IP signed downloads
+  items:
+    - ref: 01 / Single Config File
+      title: Declare buckets and routes in routes.config.ts
+      url: docs/configuration/
+      motto: Use template → Edit in browser → Auto-deploy on push, zero local setup
+      bullets:
+        - '`cloudflare.config.ts` derives all R2 bindings and Worker route triggers directly from `BUCKETS` and `ROUTES`'
+        - 'Mix public and signed paths on the same hostname (e.g. public `/covers/`, signed `/episodes/`)'
+        - 'Narrow `routePatterns` so hot public paths bypass the Worker completely with zero Worker requests'
+      value: Validated locally by `npm run check:config` before every build and deploy to prevent misconfigurations or proxy loops.
+      visual:
+        type: code
+        title: routes.config.ts
+        lang: ts
+        code: |
+          export const BUCKETS = {
+            RELEASES: "my-releases",
+          } as const;
+
+          export const ROUTES = {
+            "dl.example.com": {
+              preset: "public-binding",
+              bucket: "RELEASES",
+              routeZone: "example.com", // Use your SaaS zone when pairing with preferred IPs
+            },
+          };
+
+    - ref: 02 / Preferred IP Ready
+      title: Seamless Cloudflare for SaaS preferred IP / CNAME routing
+      url: docs/guides/preferred-ip-saas/
+      motto: Works for zero-Worker public downloads AND all four EAVE gateway modes
+      bullets:
+        - 'Ingress (standard DNS vs preferred IP) is orthogonal to backend mode — all 4 EAVE presets work behind SaaS preferred IPs'
+        - 'Point your customer domain via DNS-only (gray cloud) to a preferred IP or CNAME, and bind `routeZone` to your SaaS zone'
+        - 'Pair with same-zone Cloud Connector for hot public downloads to get preferred-IP ingress at 0 Worker requests'
+      value: Includes an end-to-end walkthrough from Fallback Origin and Custom Hostname setup to `curl --resolve` verification.
+      visual:
+        type: code
+        title: preferred-ip-flow.sh
+        lines:
+          - { class: c, prefix: '# ', text: Gray-cloud preferred IP → SaaS Zone Custom Hostname → EAVE Worker }
+          - { class: p, prefix: '$ ', text: 'curl -I --resolve dl.example.com:443:<PREFERRED_IP> https://dl.example.com/hello.txt' }
+          - { class: ok, prefix: '✓ ', text: 'HTTP/2 200 · TLS matches dl.example.com · Works with all 4 presets & 0-Worker bypass' }
+
+    - ref: 03 / Zero-Dependency Signing SDK
+      title: Issue expiring download URLs locally in your backend
+      url: docs/sdk/
+      motto: Pure Web Crypto HMAC-SHA256 for Workers, Node, Bun, Deno, or any language
+      bullets:
+        - 'Sign links locally with zero network round-trips to Cloudflare at signing time'
+        - 'Supports exact-file or prefix-scoped tokens (such as HLS playlists) plus RFC 5987 UTF-8 download filenames'
+        - 'Fail-closed secret handling and upstream 3xx blocking protect internal origin domains and secrets'
+      value: Lock your internal origin with a single WAF rule while keeping full edge CDN cache hit rates.
+      visual:
+        type: code
+        title: sdk/sign-url.ts
+        lang: ts
+        code: |
+          import { signUrl } from "./sdk/sign-url.ts";
+
+          const url = await signUrl({
+            host: "podcast.example.com",
+            path: "/episodes/ep01.mp3",
+            secret: process.env.PODCAST_SIGN_KEY!,
+            ttlSeconds: 3600,
+            downloadName: "Episode 01.mp3",
+          });
+
+steps:
+  eyebrow: Zero-Local Cloud Setup
+  title: Connect your R2 bucket in 5 minutes with auto-deploy on push
+  items:
+    - title: Create your repo from the template
+      desc: Click **Use this template** on GitHub (a private repo keeps your domains and bucket names private), or Fork if you prefer GitHub's Sync Fork button.
+      cmd:
+        code: https://github.com/nowanti/eave
+    - title: Edit routes.config.ts in the browser
+      desc: Fill in your R2 bucket name, hostname, and `routeZone` (your domain for standard DNS, or your SaaS zone for preferred IPs) right in the GitHub web editor and commit.
+      cmd:
+        code: 'routes.config.ts → BUCKETS & ROUTES → Commit'
+    - title: Connect Cloudflare Workers Builds
+      desc: In Cloudflare Dashboard go to **Workers & Pages → Create → Continue with Git**, pick your repo, and set the commands below — every future push validates and deploys automatically.
+      cmd:
+        code: 'Build: npm run check:config && npm run build  |  Deploy: npm run deploy'
+
+cta:
+  title: Ready to put EAVE in front of your R2 buckets?
+  text: Follow the 5-minute Quickstart to download your first file, or jump straight to the Preferred IP (SaaS) guide.
+  label: Start the Quickstart
+  url: docs/quickstart/
+  style: primary

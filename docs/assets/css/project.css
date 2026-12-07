@@ -1,0 +1,111 @@
+/* EAVE Cloudflare-inspired brand layer on top of OINK's Slate preset.
+ * Scoped to [data-td-preset='slate'] (and brand tokens) so switching to
+ * paper / github / ink / news / terminal stays crisp and authentic. */
+
+:root {
+  --td-brand-copper: #c2410c;
+  --td-brand-copper-dim: rgba(194, 65, 12, 0.12);
+  --td-brand-mark-from: #f6821f;
+  --td-brand-mark-to: #c2410c;
+}
+
+[data-bs-theme='dark'],
+[data-td-preset='paper'][data-bs-theme='dark'] {
+  --td-brand-copper: #ff944d;
+  --td-brand-copper-dim: rgba(255, 148, 77, 0.16);
+  --td-brand-mark-from: #fbad41;
+  --td-brand-mark-to: #f6821f;
+}
+
+/* Cloudflare Docs aesthetic for the default Slate preset (Light) */
+[data-td-preset='slate'][data-bs-theme='light'],
+:root:not([data-td-preset]) {
+  --bs-primary: #c2410c;
+  --bs-primary-rgb: 194, 65, 12;
+  --bs-link-color: #b83d08;
+  --bs-link-color-rgb: 184, 61, 8;
+  --bs-link-hover-color: #9a3412;
+  --bs-link-hover-color-rgb: 154, 52, 18;
+  --td-brand-header-bg: rgba(255, 255, 255, 0.92);
+  --td-brand-line-strong: rgba(24, 28, 36, 0.14);
+}
+
+/* Cloudflare Docs aesthetic for the default Slate preset (Dark) */
+[data-td-preset='slate'][data-bs-theme='dark'] {
+  --bs-primary: #ff944d;
+  --bs-primary-rgb: 255, 148, 77;
+  --bs-link-color: #ff944d;
+  --bs-link-color-rgb: 255, 148, 77;
+  --bs-link-hover-color: #ffb37a;
+  --bs-link-hover-color-rgb: 255, 179, 122;
+  --td-brand-header-bg: rgba(17, 20, 26, 0.92);
+  --td-brand-line-strong: rgba(255, 255, 255, 0.14);
+}
+
+/* Primary CTA buttons in Cloudflare Orange with accessible white/dark text */
+[data-td-preset='slate'] .btn-primary {
+  --bs-btn-bg: #d95b00;
+  --bs-btn-border-color: #d95b00;
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-bg: #bf4e00;
+  --bs-btn-hover-border-color: #b34800;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-bg: #a34200;
+  --bs-btn-active-border-color: #993e00;
+  --bs-btn-active-color: #ffffff;
+}
+
+[data-td-preset='slate'][data-bs-theme='dark'] .btn-primary {
+  --bs-btn-bg: #f6821f;
+  --bs-btn-border-color: #f6821f;
+  --bs-btn-color: #111317;
+  --bs-btn-hover-bg: #ff944d;
+  --bs-btn-hover-border-color: #ff944d;
+  --bs-btn-hover-color: #111317;
+  --bs-btn-active-bg: #fbad41;
+  --bs-btn-active-border-color: #fbad41;
+  --bs-btn-active-color: #111317;
+}
+
+/* Cloudflare-orange primary CTAs & eyebrow dot on the default Slate preset */
+[data-td-preset='slate'] .td-landing-button--primary,
+:root:not([data-td-preset]) .td-landing-button--primary {
+  --td-primary-bg: #d95b00;
+  --td-primary-bg-hover: #bf4e00;
+  --td-primary-fg: #ffffff;
+  --td-primary-shadow: 0 6px 20px -6px rgba(217, 91, 0, 0.5);
+  --td-primary-shadow-hover: 0 10px 26px -6px rgba(217, 91, 0, 0.62);
+  --td-control-bg: var(--td-primary-bg);
+  --td-control-border: #d95b00;
+  color: var(--td-primary-fg);
+}
+
+[data-td-preset='slate'] .td-landing-button--primary:hover,
+:root:not([data-td-preset]) .td-landing-button--primary:hover {
+  --td-control-bg: var(--td-primary-bg-hover);
+  --td-control-border: #bf4e00;
+  color: var(--td-primary-fg);
+}
+
+[data-td-preset='slate'][data-bs-theme='dark'] .td-landing-button--primary {
+  --td-primary-bg: #f6821f;
+  --td-primary-bg-hover: #ff944d;
+  --td-primary-fg: #111317;
+  --td-primary-shadow: 0 8px 24px -6px rgba(246, 130, 31, 0.45);
+  --td-primary-shadow-hover: 0 12px 28px -6px rgba(251, 173, 65, 0.55);
+  --td-control-bg: var(--td-primary-bg);
+  --td-control-border: #f6821f;
+  color: var(--td-primary-fg);
+}
+
+[data-td-preset='slate'][data-bs-theme='dark'] .td-landing-button--primary:hover {
+  --td-control-bg: var(--td-primary-bg-hover);
+  --td-control-border: #ff944d;
+  color: var(--td-primary-fg);
+}
+
+[data-td-preset='slate'] .td-landing-status-dot,
+:root:not([data-td-preset]) .td-landing-status-dot {
+  background-color: #f6821f;
+  box-shadow: 0 0 0 4px rgba(246, 130, 31, 0.22);
+}

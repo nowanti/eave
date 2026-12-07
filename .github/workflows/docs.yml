@@ -1,0 +1,89 @@
+name: Deploy Docs to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-eave-docs-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOWORK: off
+  HUGO_MODULE_WORKSPACE: off
+  HUGO_CACHEDIR: ${{ github.workspace }}/docs/.hugo_cache
+
+jobs:
+  build-and-deploy:
+    if: github.repository == 'nowanti/eave'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Needed by enableGitInfo for accurate last-modified timestamps
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: docs/go.sum
+
+      - name: Install Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: latest
+
+      - name: Download OINK module
+        working-directory: docs
+        run: go mod download github.com/pgsty/oink
+
+      - name: Build production docs site
+        working-directory: docs
+        run: |
+          hugo --cleanDestinationDir --gc --minify --environment production \
+            --printPathWarnings
+
+      - name: Verify machine-readable Agent outputs
+        working-directory: docs
+        run: |
+          test -f public/llms.txt
+          test -f public/zh/llms.txt
+          test -f public/docs/llms-full.txt
+          test -f public/zh/docs/llms-full.txt
+          test -f public/navigation.json
+          test -f public/zh/navigation.json
+          test -f public/skill.md
+          test -f public/skill.zh.md
+
+      - name: Set up Node.js for cf CLI
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install cf CLI dependencies
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        run: npm ci
+
+      - name: Deploy static assets to Cloudflare Workers
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        working-directory: docs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: ../node_modules/.bin/cf deploy public

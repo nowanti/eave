@@ -1,0 +1,25 @@
+brand:
+  name: EAVE
+  tagline: "**Edge Access & Verified Egress** —— 声明式 Cloudflare R2 边缘网关。"
+  slogan: 配置即代码路由、无状态 HMAC 签名与零 Worker 优选直连。
+columns:
+  - title: 文档
+    links:
+      - { label: 概览与选型, url: /docs/overview/ }
+      - { label: 快速开始, url: /docs/quickstart/ }
+      - { label: 优选 IP 接入指南, url: /docs/guides/preferred-ip-saas/ }
+      - { label: 配置参考, url: /docs/configuration/ }
+      - { label: 源站与优选路由, url: /docs/guides/ }
+      - { label: 签名 URL SDK, url: /docs/sdk/ }
+      - { label: 安全与运维, url: /docs/operations/ }
+  - title: 供 AI Agent 读取
+    links:
+      - { label: llms.txt 索引, url: /zh/llms.txt }
+      - { label: 整册全文包 (llms-full.txt), url: /zh/docs/llms-full.txt }
+      - { label: 结构化导航 (navigation.json), url: /zh/navigation.json }
+      - { label: AI 技能文件 (skill.zh.md), url: /skill.zh.md }
+  - title: 项目
+    links:
+      - { label: GitHub 仓库, url: https://github.com/nowanti/eave, external: true }
+      - { label: Cloudflare Workers 文档, url: https://developers.cloudflare.com/workers/, external: true }
+      - { label: OINK 文档主题, url: https://oink.pgsty.com/, external: true }

@@ -1,0 +1,153 @@
+sections:
+  - hero
+  - metrics
+  - cards
+  - capabilities
+  - steps
+  - cta
+
+hero:
+  align: center
+  eyebrow: Cloudflare R2 · 开源自托管边缘下载网关
+  title_lines:
+    - words:
+        - { text: 一个网关，搞定 R2 分发、防盗链与优选 IP。 }
+  lead: 在 GitHub 一键使用模板创建私有仓库、网页改完 routes.config.ts 并关联 Cloudflare Workers Builds，无需本地环境即可用单个 Worker 统一管理多域名与多 R2 存储桶——支持公开下载、限时防盗链、私有桶与优选 IP，push 自动更新。
+  note: 基于官方 Cloudflare CLI (cf) · 同时提供 AI Agent 文档端点（/zh/llms.txt · /skill.zh.md）
+  note_icon: fa-solid fa-bolt
+  actions:
+    - { label: 5 分钟快速上手, url: docs/quickstart/, icon: fa-solid fa-rocket, style: primary }
+    - { label: 配合优选 IP 使用, url: docs/guides/preferred-ip-saas/, icon: fa-solid fa-bolt, style: ghost }
+    - { label: 场景与模式选型, url: docs/overview/, icon: fa-solid fa-compass, style: ghost }
+
+metrics:
+  eyebrow: 核心规格
+  title: 零外部依赖，请求成本与缓存边界清晰透明
+  items:
+    - { value: 4, label: 开箱即用分发模式 }
+    - { value: 0, label: 运行时第三方依赖 }
+    - { value: 0, suffix: '–2', label: 每次下载 Worker 请求数 }
+    - { value: 512, suffix: ' MB', label: 边缘单文件可缓存上限 }
+
+cards:
+  eyebrow: 四种分发模式
+  title: 按你的业务场景直接对号入座
+  desc: 无论普通域名直连，还是通过 Cloudflare for SaaS 接入优选 IP / 优选域名，以下模式全部支持。
+  columns: 4
+  link_label: 查看完整选型指南
+  items:
+    - title: 公开下载 · 最省心
+      meta: public-binding · 免配源站
+      icon: fa-solid fa-layer-group
+      desc: 不想折腾内部源站域名和 WAF？直接用 R2 Binding 托管多个公开桶与域名，内置隔离的边缘分层缓存。
+      url: docs/overview/#presets
+    - title: 公开下载 · 接已有源站
+      meta: public-cdn · 1 次 Worker
+      icon: fa-solid fa-globe
+      desc: 已有 R2 自定义域名或 HTTPS 源站，想统一叠加路径前缀映射、CORS 响应头或缓存策略。
+      url: docs/overview/#presets
+    - title: 限时防盗链 · 共享缓存
+      meta: signed-cdn · 1 次 Worker
+      icon: fa-solid fa-signature
+      desc: 适合播客、网盘、会员大文件：凭限时 HMAC 签名下载，不同用户的签名链接仍共享同一份 CDN 与 Range 缓存。
+      url: docs/overview/#presets
+    - title: 严格私有桶 · 零暴露
+      meta: private-binding · 1 次 Worker
+      icon: fa-solid fa-lock
+      desc: 存储桶不绑定任何公网域名，必须凭有效签名经 R2 Binding 流式下载，默认禁止中间代理缓存。
+      url: docs/overview/#presets
+
+capabilities:
+  eyebrow: 核心能力
+  title: 从单域名直连到优选 IP 防盗链，一套配置全覆盖
+  items:
+    - ref: 01 / 一个文件管全站
+      title: 声明式配置 routes.config.ts，自动生成全部绑定
+      url: docs/configuration/
+      motto: 使用模板建私仓 → 网页改配置 → push 自动部署，无需本地环境
+      bullets:
+        - '只需在 `routes.config.ts` 声明 `BUCKETS` 与 `ROUTES`，`cloudflare.config.ts` 自动派生 R2 绑定与 Worker 路由触发器'
+        - '同一域名支持按路径前缀混排公开与受保护资源（例如 `/covers/` 公开，`/episodes/` 验签）'
+        - '用 `routePatterns` 收窄拦截范围，让热点公开路径完全绕过 Worker，不消耗额度'
+      value: 每次发布前由 `npm run check:config` 自动检查桶名、源站与代理回环，杜绝误配。
+      visual:
+        type: code
+        title: routes.config.ts
+        lang: ts
+        code: |
+          export const BUCKETS = {
+            RELEASES: "my-releases",
+          } as const;
+
+          export const ROUTES = {
+            "dl.example.com": {
+              preset: "public-binding",
+              bucket: "RELEASES",
+              routeZone: "example.com", // 配合优选 IP 时填 SaaS 中转域名
+            },
+          };
+
+    - ref: 02 / 全面支持优选 IP
+      title: 无缝配合 Cloudflare for SaaS 优选 IP / 优选域名
+      url: docs/guides/preferred-ip-saas/
+      motto: 不论纯公开零 Worker 还是鉴权防盗链，入口都能走优选线路
+      bullets:
+        - '接入层（普通 DNS vs 优选 IP）与后端模式完全解耦：EAVE 全部 4 种模式均可走优选 IP'
+        - '业务域名灰云解析到优选 IP / 优选 CNAME，通过 SaaS Custom Hostname 引入中转 Zone 触发 EAVE'
+        - '纯公开热点下载可搭配同 Zone 的 Cloud Connector 直连 R2，实现「优选 IP + 0 Worker 请求」'
+      value: 提供从回退源、Custom Hostname 到 `curl --resolve` 验收的手把手教程。
+      visual:
+        type: code
+        title: preferred-ip-flow.sh
+        lines:
+          - { class: c, prefix: '# ', text: 业务域名灰云指向优选 IP → 进入 SaaS Zone 触发 EAVE }
+          - { class: p, prefix: '$ ', text: 'curl -I --resolve dl.example.com:443:<优选IP> https://dl.example.com/hello.txt' }
+          - { class: ok, prefix: '✓ ', text: 'HTTP/2 200 · TLS 匹配 dl.example.com · 支持全部 4 种预设与 0-Worker 分流' }
+
+    - ref: 03 / 零依赖防盗链 SDK
+      title: 业务后端本地生成限时下载链接
+      url: docs/sdk/
+      motto: 纯 Web Crypto HMAC-SHA256，支持 Workers / Node / Bun / Deno 与跨语言
+      bullets:
+        - '后端本地计算签名，签发阶段无需请求 Cloudflare（零网络往返）'
+        - '支持单文件精确签名或目录前缀签名（如 HLS 切片），并自动编码中文下载文件名'
+        - '密钥缺失默认 fail-closed 拒绝服务，防止内部源站域名或私有文件泄漏'
+      value: 配合 WAF 单条规则锁定内部源站，防盗链的同时依然享受全球 CDN 缓存命中。
+      visual:
+        type: code
+        title: sdk/sign-url.ts
+        lang: ts
+        code: |
+          import { signUrl } from "./sdk/sign-url.ts";
+
+          const url = await signUrl({
+            host: "podcast.example.com",
+            path: "/episodes/ep01.mp3",
+            secret: process.env.PODCAST_SIGN_KEY!,
+            ttlSeconds: 3600,
+            downloadName: "节目 01.mp3",
+          });
+
+steps:
+  eyebrow: 纯云端三步上线
+  title: 无需本地环境，5 分钟接上 R2 并开启 push 自动更新
+  items:
+    - title: 使用模板创建私有仓库
+      desc: 在 GitHub 打开 EAVE 仓库点击 **Use this template**（推荐建私有仓库保护你的域名和桶名），也支持 Fork 方便后续同步上游。
+      cmd:
+        code: https://github.com/nowanti/eave
+    - title: 网页编辑 routes.config.ts
+      desc: 直接在 GitHub 网页把 `BUCKETS` 与 `ROUTES` 改成你的 R2 桶名、访问域名与 `routeZone`（单域名填自己域名，优选 IP 填 SaaS 域名）并提交。
+      cmd:
+        code: 'routes.config.ts → BUCKETS & ROUTES → Commit'
+    - title: 关联 Cloudflare Workers Builds
+      desc: 在 Cloudflare 控制台 **Workers & Pages → Create → Continue with Git** 选中仓库，填入下方命令；此后每次 push 都会自动校验并部署更新。
+      cmd:
+        code: 'Build: npm run check:config && npm run build  |  Deploy: npm run deploy'
+
+cta:
+  title: 准备好把 EAVE 部署到你的 Cloudflare 账号了吗？
+  text: 跟着 5 分钟快速开始跑通第一个文件下载，或直接查看 Cloudflare for SaaS 优选 IP 接入教程。
+  label: 阅读快速开始
+  url: docs/quickstart/
+  style: primary

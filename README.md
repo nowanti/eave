@@ -1,6 +1,8 @@
 # EAVE — Edge Access & Verified Egress
 
 > **EAVE** = **E**dge **A**ccess & **V**erified **E**gress *(or **E**ave **A**ccelerates **V**erified **E**gress)*
+>
+> **Docs**: <https://eave.nnz.one/> · **中文文档**: <https://eave.nnz.one/zh/> · **AI Agents**: [`llms.txt`](https://eave.nnz.one/llms.txt) / [`skill.md`](https://eave.nnz.one/skill.md)
 
 Declarative, config-as-code Cloudflare R2 edge gateway built with the Cloudflare CLI (`cf` + `cloudflare.config.ts` + `@cloudflare/vite-plugin`).
 
@@ -14,6 +16,8 @@ One Worker can front multiple domains, path prefixes, and R2 buckets with four c
 | `private-binding` | Stateless HMAC (`?exp&sig`) | R2 Binding (direct) | Bypasses shared cache; forces `Cache-Control: private, no-store`; native `Range` / `206` / `304` / `416` streaming; **1 Worker req** | Sensitive private buckets with zero public domain exposure |
 
 > **Cacheable file size note:** Both Workers Cache and R2 Custom Domain CDN on Cloudflare Free / Pro / Business plans cap single-file cache size at **512 MB** (Enterprise defaults to 5 GB). Files larger than the plan limit stream through without being cached.
+>
+> **Preferred IP / Cloudflare for SaaS note:** Ingress (standard proxied DNS vs gray-cloud preferred IP/CNAME via Cloudflare for SaaS) is orthogonal to backend presets — **all four EAVE presets** and zero-Worker Cloud Connector work behind preferred IPs. See the [Preferred IP Guide](./docs/content/docs/guides/preferred-ip-saas.md).
 
 ## Architecture & Traffic Routing: When to Use EAVE vs Direct R2 (0 Worker)
 
@@ -22,7 +26,7 @@ EAVE is for requests that need **per-request decisions** (HMAC verification, pat
 | Scenario | Recommended Path | Worker Reqs | Notes |
 | :--- | :--- | :---: | :--- |
 | **Hot public downloads (standard DNS)** | Custom domain bound directly to R2 (no Worker route) | **0** | Native CDN; enable Smart Tiered Cache on the zone |
-| **Hot public downloads + SaaS preferred route (优选)** | Preferred CNAME → SaaS zone → **Cloud Connector** → same-zone R2 custom domain | **0** | Keeps preferred CNAME ingress with zero Worker invocations (see [`docs/origin-setup.md`](./docs/origin-setup.md)) |
+| **Hot public downloads + SaaS preferred route (优选)** | Preferred CNAME → SaaS zone → **Cloud Connector** → same-zone R2 custom domain | **0** | Keeps preferred CNAME ingress with zero Worker invocations (see [Zero-Worker SaaS Guide](./docs/content/docs/guides/zero-worker-saas.md)) |
 | **Same domain mixing public & protected paths** | Set `routePatterns` on the EAVE route (e.g. `["media.example.com/episodes/*"]`) so public paths bypass the Worker | **0** (public) / **1** (protected) | Without `routePatterns`, `${host}/*` invokes the Worker for every path |
 | **Signed / expiring downloads + shared edge cache** | EAVE `signed-cdn` → WAF secret → internal R2 custom domain | **1** | Best balance of auth, shared CDN hit rate, and request cost |
 | **Strict private files (no public origin)** | EAVE `private-binding` → direct R2 Binding | **1** | Bucket never gets a public custom domain |
@@ -40,9 +44,10 @@ Public responses (`public-binding` / `public-cdn`) follow one predictable preced
 - `304 Not Modified` preserves existing metadata / upstream headers instead of fabricating a fresh default TTL.
 - Only opt into `public, max-age=31536000, immutable` explicitly via object metadata or a versioned path override (`defaultCacheControl`) when URLs are guaranteed never to be overwritten.
 
-## Quick Configuration
+## Quick Start (Cloud-Only via GitHub Template + Workers Builds)
 
-Maintain `routes.config.ts` — `cloudflare.config.ts` derives R2 bindings and Worker route triggers automatically from `BUCKETS` and `ROUTES`:
+1. Click **Use this template** on GitHub to create a private repository.
+2. Edit `routes.config.ts` directly in the GitHub web editor (`BUCKETS` and `ROUTES`) and commit to `main` — `cloudflare.config.ts` derives R2 bindings and Worker route triggers automatically:
 
 ```ts
 export const BUCKETS = {
@@ -53,21 +58,28 @@ export const ROUTES = {
 	"dl.example.com": {
 		preset: "public-binding",
 		bucket: "RELEASES",
-		routeZone: "saas.example",
+		routeZone: "example.com", // Use your SaaS zone when pairing with preferred IPs
 		// Optional: narrow Worker triggers so other paths on the same host bypass EAVE
 		// routePatterns: ["dl.example.com/private/*"],
 	},
 } satisfies Record<string, RouteConfig<BucketBindingKey>>;
 ```
 
-GitHub Actions automatically validates `routes.config.ts`, runs typechecks, unit tests, and `cf build` on push and pull requests; deployment (`cf deploy`) is triggered manually via `workflow_dispatch` on `main`.
+3. Connect the repository in **Cloudflare Dashboard → Workers & Pages → Create → Continue with Git** with:
+   - **Build command**: `npm run check:config && npm run build`
+   - **Deploy command**: `npm run deploy`
+
+Every future push to `main` automatically validates, builds, and deploys updates. GitHub Actions (`.github/workflows/ci.yml`) also runs `check:config`, `typecheck`, `test`, and `build` on every push/PR with zero secrets required.
 
 ## Local Development
 
 Requires **Node.js 24+** (`npm ci` installs dependencies):
 
 ```bash
+git clone https://github.com/nowanti/eave.git
+cd eave
 npm ci
+npx cf auth login      # Authenticate with your Cloudflare account
 npm run check:config   # Validate BUCKETS / ROUTES consistency
 npm run typecheck      # Generate cf Worker types & run tsc
 npm test               # Run unit tests (node --test)
@@ -93,17 +105,22 @@ const url = await signUrl({
 
 Both `paths` overrides and `scopePrefix` enforce path-segment boundaries (e.g. `/covers` matches `/covers` and `/covers/...`, never `/covers-private/...`).
 
-## CI/CD Secrets
+## GitHub Actions CI
 
-`.github/workflows/deploy.yml` requires two GitHub Actions secrets:
+`.github/workflows/ci.yml` runs `check:config`, `typecheck`, `test`, and `build` on every push and pull request with **no secrets required**. Actual Worker deployments are handled by Cloudflare Workers Builds (or local `npm run deploy`).
 
-- `CLOUDFLARE_API_TOKEN` — Account API token with Workers Scripts Write/Read, Workers R2 Storage Read, Workers Routes Write, and Zone Read
-- `CLOUDFLARE_ACCOUNT_ID` — Target Cloudflare Account ID
+## Documentation Site (OINK + Cloudflare Workers)
 
-## Origin, Preferred-Route & Cloud Connector Setup
+The bilingual (EN / ZH) human-and-AI documentation site lives in [`docs/`](./docs/) as a self-contained [OINK](https://oink.pgsty.com) (Hugo) subproject deployed to Cloudflare Workers Static Assets via `cf`:
 
-See [`docs/origin-setup.md`](./docs/origin-setup.md) for:
-- Zero-Worker preferred-route public R2 downloads via **Cloudflare for SaaS + Cloud Connector**
-- Splitting public (0-Worker) and protected (EAVE) paths on the same domain with `routePatterns`
-- Internal R2 Custom Domain + single WAF rule lockdown for `signed-cdn`
-- Tiered Cache differences between Workers Cache and R2 Custom Domain CDN
+```bash
+npm run docs:dev       # Preview locally at http://localhost:1313/
+npm run docs:build     # Production build to docs/public/ (with llms.txt, llms-full.txt, navigation.json)
+npm run docs:deploy    # Deploy docs/public/ to Cloudflare Workers via docs/cloudflare.config.ts
+```
+
+Guides in the docs site:
+- [Preferred IP Guide (Cloudflare for SaaS)](./docs/content/docs/guides/preferred-ip-saas.md)
+- [Zero-Worker Public R2 via SaaS + Cloud Connector](./docs/content/docs/guides/zero-worker-saas.md)
+- [Internal R2 Origin & WAF Lockdown](./docs/content/docs/guides/internal-origin-waf.md)
+- [R2 Binding, SaaS Ingress & CachedR2](./docs/content/docs/guides/binding-and-cache.md)

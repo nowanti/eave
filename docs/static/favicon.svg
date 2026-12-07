@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="eave-cf-grad" x1="2" y1="6" x2="30" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBAD41" />
+      <stop offset="52%" stop-color="#F6821F" />
+      <stop offset="100%" stop-color="#D95B00" />
+    </linearGradient>
+    <linearGradient id="eave-cf-accent" x1="6" y1="16" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6821F" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="#16181D" />
+  <path
+    d="M4.5 15.5L16 6.5L27.5 15.5L25.2 18.3L16 11.2L6.8 18.3L4.5 15.5Z"
+    fill="url(#eave-cf-grad)"
+  />
+  <path
+    d="M9.2 20.6L16 15.3L22.8 20.6L20.8 23L16 19.3L11.2 23L9.2 20.6Z"
+    fill="url(#eave-cf-accent)"
+  />
+  <rect x="13.8" y="23.2" width="4.4" height="2.8" rx="1" fill="#FBAD41" />
+</svg>
