@@ -44,7 +44,7 @@ Ingress (standard proxied DNS vs Preferred IP / CNAME) is orthogonal to backend 
 - `routes.config.ts` — Edit `BUCKETS` and `ROUTES` here.
 - `cloudflare.config.ts` — Auto-derives R2 bindings, `CachedR2` Workers Cache export, and `triggers.fetch`.
 - `src/types.ts` — `RouteConfig`, `RouteRule`, `CorsConfig`, `RoutePreset`.
-- `sdk/sign-url.ts` — Zero-dependency Web Crypto `signUrl()` helper (Workers / Node / Bun / Deno).
+- `sdk/sign-url.ts` — Zero-dependency Web Crypto `signUrl()` helper (Workers / Node / Bun / Deno). Consumer apps vendor this single file directly (for example: `curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts`).
 - `scripts/validate-config.ts` — Config validator (`npm run check:config`).
 
 ## Critical Rules & Guardrails

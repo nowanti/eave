@@ -119,7 +119,7 @@ Because all of your custom configuration lives exclusively in **`routes.config.t
 
 The template ships with `.github/workflows/sync-upstream.yml` (manual trigger only, zero extra secrets required):
 
-1. Open your repository → **Actions** → **Sync Upstream EAVE** → **Run workflow** (defaults to upstream `main`, or enter a specific tag/commit).
+1. Open your repository → **Actions** → **Sync Upstream EAVE** → **Run workflow** (defaults to upstream `main`, or enter a specific tag such as `v0.1.0`).
 2. The workflow fetches the latest core files (`src/`, `sdk/`, `scripts/`, `test/`, and build configs) from `nowanti/eave` **without modifying `routes.config.ts`**, then runs `check:config`, `typecheck`, `test`, and `build` against your config.
 3. Changes are pushed to `chore/sync-upstream` and opened as a Pull Request (or, if PR creation by Actions is disabled on your repo, the workflow summary provides a one-click **Compare & create PR** link).
 4. Review and click **Merge pull request** — **Cloudflare Workers Builds deploys the upgraded gateway automatically.**

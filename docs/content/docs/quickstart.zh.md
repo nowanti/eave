@@ -119,7 +119,7 @@ npm run deploy             # 使用 cf deploy 发布 Worker 与路由触发器
 
 模板仓库已内置 `.github/workflows/sync-upstream.yml`（仅手动触发，不会自动乱跑，无需任何额外 Secret）：
 
-1. 打开你自己的私有仓库 → **Actions** → 左侧选择 **Sync Upstream EAVE** → 点击 **Run workflow**（默认同步上游 `main`，也可按需填写指定 Tag / Commit）。
+1. 打开你自己的私有仓库 → **Actions** → 左侧选择 **Sync Upstream EAVE** → 点击 **Run workflow**（默认同步上游 `main`，也可按需填写指定 Tag，如 `v0.1.0`）。
 2. 工作流会自动拉取 `nowanti/eave` 最新核心源码（`src/`、`sdk/`、`scripts/`、`test/` 与构建配置），**绝不修改你的 `routes.config.ts`**，并针对你的配置自动跑完 `check:config`、`typecheck`、`test` 与 `build`。
 3. 同步结果会推送到 `chore/sync-upstream` 分支并自动创建 Pull Request（若仓库尚未开启「允许 Actions 创建 PR」，工作流摘要页和仓库顶部都会给出**一键创建 PR** 链接）。
 4. 确认检查通过后点击 **Merge pull request**，**Cloudflare Workers Builds 会自动触发部署新版上线！**

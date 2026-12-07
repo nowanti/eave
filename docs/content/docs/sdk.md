@@ -5,12 +5,22 @@ description: Issue stateless HMAC-SHA256 expiring download URLs using sdk/sign-u
 weight: 50
 ---
 
-Services issuing expiring download links for `signed-cdn` or `private-binding` routes can import `signUrl` directly from `sdk/sign-url.ts`. It has **zero dependencies** and uses standard Web Crypto (`crypto.subtle`), working identically in Cloudflare Workers, Node.js 24+, Bun, and Deno.
+Services issuing expiring download links for `signed-cdn` or `private-binding` routes can vendor `sdk/sign-url.ts` directly into their codebase. It has **zero dependencies** and uses standard Web Crypto (`crypto.subtle`), working identically in Cloudflare Workers, Node.js 18+/24+, Bun, and Deno.
+
+## Adding the SDK to Your Project {#install}
+
+EAVE distributes the signing SDK via **single-file vendoring** (no external npm package to install or maintain). Fetch the ~110-line standalone module pinned to a release tag:
+
+```bash {title="Download sdk/sign-url.ts into your project"}
+curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+```
+
+You can also copy `sdk/sign-url.ts` directly from your EAVE template repository. Backends written in Go, Python, Rust, PHP, or Java can implement the 5-line HMAC-SHA256 contract directly — see [Canonical Payload & Cross-Language Contract](#canonical-payload).
 
 ## Basic Usage {#usage}
 
 ```ts {title="Issue a signed download URL"}
-import { signUrl } from "./sdk/sign-url.ts";
+import { signUrl } from "./lib/eave-sign.ts";
 
 const url = await signUrl({
   host: "podcast.example.com",

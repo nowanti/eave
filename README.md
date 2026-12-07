@@ -64,10 +64,16 @@ Use EAVE when requests need **per-request decisions** (HMAC auth, path-level rul
 
 ## Signed URL SDK
 
-Services issuing timed links can import `signUrl` from [`sdk/sign-url.ts`](./sdk/sign-url.ts) (zero dependencies, pure Web Crypto — works in Cloudflare Workers, Node.js, Bun, and Deno):
+[`sdk/sign-url.ts`](./sdk/sign-url.ts) is a self-contained ~110-line, zero-dependency Web Crypto module designed to be **vendored directly into consumer projects** — no npm package required (works natively in Cloudflare Workers, Node.js 18+/24+, Bun, and Deno):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+```
+
+*(You can also copy `sdk/sign-url.ts` directly from your EAVE template repository.)*
 
 ```ts
-import { signUrl } from "./sdk/sign-url.ts";
+import { signUrl } from "./lib/eave-sign.ts";
 
 const url = await signUrl({
 	host: "podcast.example.com",
@@ -97,7 +103,7 @@ npm run build          # Build bundle with cf build
 npm run deploy         # Deploy Worker & route triggers
 ```
 
-**One-click cloud upgrades**: Private template repos include `.github/workflows/sync-upstream.yml` — run **Actions → Sync Upstream EAVE → Run workflow** to pull the latest core files from `nowanti/eave` without touching `routes.config.ts`, verify against your config, and open a PR on `chore/sync-upstream`.
+**One-click cloud upgrades**: Private template repos include `.github/workflows/sync-upstream.yml` — run **Actions → Sync Upstream EAVE → Run workflow** (accepts a pinned release tag such as `v0.1.0` or `main`) to pull the latest core files from `nowanti/eave` without touching `routes.config.ts`, verify against your config, and open a PR on `chore/sync-upstream`. Use **Watch → Custom → Releases** on GitHub to get notified of core gateway updates.
 
 ## Documentation & Guides
 

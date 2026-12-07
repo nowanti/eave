@@ -5,12 +5,22 @@ description: 使用零依赖纯 Web Crypto 的 sdk/sign-url.ts 在 Cloudflare Wo
 weight: 50
 ---
 
-需要为 `signed-cdn` 或 `private-binding` 路由签发限时下载链接的业务服务，可直接导入 `sdk/sign-url.ts` 中的 `signUrl`。它**零外部依赖**，完全基于标准 Web Crypto（`crypto.subtle`），在 Cloudflare Workers、Node.js 24+、Bun 与 Deno 中行为完全一致。
+需要为 `signed-cdn` 或 `private-binding` 路由签发限时下载链接的业务服务，可直接将 `sdk/sign-url.ts` 复制进业务仓库使用。它**零外部依赖**，完全基于标准 Web Crypto（`crypto.subtle`），在 Cloudflare Workers、Node.js 18+/24+、Bun 与 Deno 中行为完全一致。
+
+## 在业务项目中引入 {#install}
+
+EAVE 采用**单文件复制（Vendor）**方式分发签名 SDK，无需安装或维护额外 npm 包。可直接从固定版本 Tag（`v0.1.0`）拉取该约 110 行的独立文件：
+
+```bash {title="下载 sdk/sign-url.ts 到业务项目"}
+curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+```
+
+也可以直接从你自己的 EAVE 模板仓库复制 `sdk/sign-url.ts`。如果业务后端采用 Go、Python、Rust、PHP 或 Java，可直接按下方 [规范载荷与跨语言签名协议](#canonical-payload) 实现。
 
 ## 基本用法 {#usage}
 
 ```ts {title="签发限时下载链接"}
-import { signUrl } from "./sdk/sign-url.ts";
+import { signUrl } from "./lib/eave-sign.ts";
 
 const url = await signUrl({
   host: "podcast.example.com",

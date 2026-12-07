@@ -44,7 +44,7 @@ Cloudflare Free / Pro / Business 套餐下边缘单文件可缓存上限为 **51
 - `routes.config.ts` — 维护 `BUCKETS` 与 `ROUTES`。
 - `cloudflare.config.ts` — 自动派生 R2 绑定、`CachedR2` 缓存入口与 `triggers.fetch`。
 - `src/types.ts` — `RouteConfig`、`RouteRule`、`CorsConfig`、`RoutePreset` 类型定义。
-- `sdk/sign-url.ts` — 零依赖 Web Crypto `signUrl()` 签名函数（Workers / Node / Bun / Deno 通用）。
+- `sdk/sign-url.ts` — 零依赖 Web Crypto `signUrl()` 签名函数（Workers / Node / Bun / Deno 通用）。业务项目可直接单文件复制到本地使用（例如：`curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts`）。
 - `scripts/validate-config.ts` — 静态配置校验脚本（`npm run check:config`）。
 
 ## 关键约束与避坑
