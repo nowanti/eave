@@ -9,13 +9,13 @@ weight: 50
 
 ## 在业务项目中引入 {#install}
 
-EAVE 采用**单文件复制（Vendor）**方式分发签名 SDK，无需安装或维护额外 npm 包。可直接从固定版本 Tag（`v0.1.0`）拉取该约 110 行的独立文件：
+EAVE 采用**单文件复制（Vendor）**方式分发签名 SDK，无需安装或维护额外 npm 包。可直接从最新正式版 Release 拉取该约 110 行的独立文件：
 
 ```bash {title="下载 sdk/sign-url.ts 到业务项目"}
-curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+curl -fsSL https://github.com/nowanti/eave/releases/latest/download/sign-url.ts -o src/lib/eave-sign.ts
 ```
 
-也可以直接从你自己的 EAVE 模板仓库复制 `sdk/sign-url.ts`。如果业务后端采用 Go、Python、Rust、PHP 或 Java，可直接按下方 [规范载荷与跨语言签名协议](#canonical-payload) 实现。
+如需锁定具体版本，可将路径替换为 `https://github.com/nowanti/eave/releases/download/v0.1.0/sign-url.ts`，或直接从你自己的 EAVE 模板仓库复制 `sdk/sign-url.ts`。如果业务后端采用 Go、Python、Rust、PHP 或 Java，可直接按下方 [规范载荷与跨语言签名协议](#canonical-payload) 实现。
 
 ## 基本用法 {#usage}
 

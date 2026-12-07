@@ -9,13 +9,13 @@ Services issuing expiring download links for `signed-cdn` or `private-binding` r
 
 ## Adding the SDK to Your Project {#install}
 
-EAVE distributes the signing SDK via **single-file vendoring** (no external npm package to install or maintain). Fetch the ~110-line standalone module pinned to a release tag:
+EAVE distributes the signing SDK via **single-file vendoring** (no external npm package to install or maintain). Fetch the ~110-line standalone module from the latest GitHub Release:
 
 ```bash {title="Download sdk/sign-url.ts into your project"}
-curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+curl -fsSL https://github.com/nowanti/eave/releases/latest/download/sign-url.ts -o src/lib/eave-sign.ts
 ```
 
-You can also copy `sdk/sign-url.ts` directly from your EAVE template repository. Backends written in Go, Python, Rust, PHP, or Java can implement the 5-line HMAC-SHA256 contract directly — see [Canonical Payload & Cross-Language Contract](#canonical-payload).
+To pin a specific release tag instead of tracking the latest release, use `https://github.com/nowanti/eave/releases/download/v0.1.0/sign-url.ts`. You can also copy `sdk/sign-url.ts` directly from your EAVE template repository. Backends written in Go, Python, Rust, PHP, or Java can implement the 5-line HMAC-SHA256 contract directly — see [Canonical Payload & Cross-Language Contract](#canonical-payload).
 
 ## Basic Usage {#usage}
 

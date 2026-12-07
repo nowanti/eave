@@ -67,10 +67,10 @@ Use EAVE when requests need **per-request decisions** (HMAC auth, path-level rul
 [`sdk/sign-url.ts`](./sdk/sign-url.ts) is a self-contained ~110-line, zero-dependency Web Crypto module designed to be **vendored directly into consumer projects** — no npm package required (works natively in Cloudflare Workers, Node.js 18+/24+, Bun, and Deno):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nowanti/eave/v0.1.0/sdk/sign-url.ts -o src/lib/eave-sign.ts
+curl -fsSL https://github.com/nowanti/eave/releases/latest/download/sign-url.ts -o src/lib/eave-sign.ts
 ```
 
-*(You can also copy `sdk/sign-url.ts` directly from your EAVE template repository.)*
+*(You can also copy `sdk/sign-url.ts` directly from your EAVE template repository, or replace `latest/download` with `download/v0.1.0` to pin a specific release.)*
 
 ```ts
 import { signUrl } from "./lib/eave-sign.ts";
