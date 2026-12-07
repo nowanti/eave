@@ -70,4 +70,4 @@ npm test
 npm run build
 ```
 
-确认无误后推送到 `main` 由 Cloudflare Workers Builds 自动部署（Build：`npm run check:config && npm run build`，Deploy：`npm run deploy`），或在本地执行 `npm run deploy`。
+确认无误后推送到 `main` 由 Cloudflare Workers Builds 自动部署（Build：`npm run check:config && npm run build`，Deploy：`npm run deploy`），或在本地执行 `npm run deploy`。使用模板建仓的用户升级上游时，直接运行 GitHub **Actions → Sync Upstream EAVE → Run workflow**（不会改动 `routes.config.ts`）。

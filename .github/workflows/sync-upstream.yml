@@ -1,0 +1,174 @@
+name: Sync Upstream EAVE
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Upstream branch, tag, or commit in nowanti/eave to sync from"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream-eave
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository != 'nowanti/eave'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Sync core EAVE files (preserving routes.config.ts)
+        id: sync
+        env:
+          UPSTREAM_REPO: https://github.com/nowanti/eave.git
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+          SYNC_BRANCH: chore/sync-upstream
+          BASE_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream "$UPSTREAM_REPO" 2>/dev/null || git remote set-url upstream "$UPSTREAM_REPO"
+          git fetch --depth=1 upstream "$UPSTREAM_REF"
+
+          UPSTREAM_SHA=$(git rev-parse FETCH_HEAD)
+          UPSTREAM_SHORT=$(git rev-parse --short FETCH_HEAD)
+          UPSTREAM_SUBJECT=$(git log -1 --format=%s FETCH_HEAD)
+
+          echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
+          echo "upstream_short=$UPSTREAM_SHORT" >> "$GITHUB_OUTPUT"
+          echo "upstream_subject=$UPSTREAM_SUBJECT" >> "$GITHUB_OUTPUT"
+          echo "sync_branch=$SYNC_BRANCH" >> "$GITHUB_OUTPUT"
+          echo "base_branch=$BASE_BRANCH" >> "$GITHUB_OUTPUT"
+
+          git checkout -B "$SYNC_BRANCH"
+
+          # Sync core runtime, SDK, scripts, tests, and build configs.
+          # Intentionally preserves routes.config.ts, docs/, and .github/workflows/.
+          SYNC_DIRS=(src sdk scripts test)
+          SYNC_FILES=(
+            cloudflare.config.ts
+            package.json
+            package-lock.json
+            vite.config.ts
+            tsconfig.json
+            tsconfig.node.json
+          )
+
+          git rm -rf --ignore-unmatch "${SYNC_DIRS[@]}" >/dev/null 2>&1 || true
+
+          for item in "${SYNC_DIRS[@]}" "${SYNC_FILES[@]}"; do
+            if git cat-file -e "${UPSTREAM_SHA}:${item}" 2>/dev/null; then
+              git checkout "$UPSTREAM_SHA" -- "$item"
+            fi
+          done
+
+          # Guarantee routes.config.ts stays untouched even if anything unexpected happened
+          git checkout HEAD -- routes.config.ts
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Already up to date"
+              echo ""
+              echo "Your repository already matches \`nowanti/eave@${UPSTREAM_SHORT}\` (\`${UPSTREAM_SUBJECT}\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git add -A
+          git commit -m "chore: sync upstream EAVE (${UPSTREAM_SHORT})"
+          git push --force origin "$SYNC_BRANCH"
+
+      - name: Verify synced code against your routes.config.ts
+        id: verify
+        if: steps.sync.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run check:config
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Open Pull Request or publish compare link
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_BRANCH: ${{ steps.sync.outputs.sync_branch }}
+          BASE_BRANCH: ${{ steps.sync.outputs.base_branch }}
+          UPSTREAM_SHORT: ${{ steps.sync.outputs.upstream_short }}
+          UPSTREAM_SHA: ${{ steps.sync.outputs.upstream_sha }}
+          UPSTREAM_SUBJECT: ${{ steps.sync.outputs.upstream_subject }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          set -euo pipefail
+
+          COMPARE_URL="https://github.com/${GITHUB_REPOSITORY}/compare/${BASE_BRANCH}...${SYNC_BRANCH}?expand=1"
+          PR_TITLE="chore: sync upstream EAVE (${UPSTREAM_SHORT})"
+
+          if [ "$VERIFY_OUTCOME" = "success" ]; then
+            VERIFY_NOTE="✅ Automated checks (\`check:config\`, \`typecheck\`, \`test\`, \`build\`) passed against your \`routes.config.ts\`."
+          else
+            VERIFY_NOTE="⚠️ Automated checks failed — please review the workflow logs and update \`routes.config.ts\` if upstream introduced a breaking config change before merging."
+          fi
+
+          PR_BODY=$(cat <<EOF
+          Syncs core EAVE files from [\`nowanti/eave@${UPSTREAM_SHORT}\`](https://github.com/nowanti/eave/commit/${UPSTREAM_SHA}) (\`${UPSTREAM_SUBJECT}\`).
+
+          - **Preserved**: \`routes.config.ts\` was not modified.
+          - **Checks**: ${VERIFY_NOTE}
+
+          Merge this PR to trigger automatic deployment via Cloudflare Workers Builds.
+          EOF
+          )
+
+          PR_URL=""
+          EXISTING_PR=$(gh pr list --head "$SYNC_BRANCH" --base "$BASE_BRANCH" --state open --json url -q '.[0].url' 2>/dev/null || true)
+
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$PR_TITLE" --body "$PR_BODY" >/dev/null 2>&1 || true
+            PR_URL="$EXISTING_PR"
+          else
+            PR_URL=$(gh pr create --base "$BASE_BRANCH" --head "$SYNC_BRANCH" --title "$PR_TITLE" --body "$PR_BODY" 2>/dev/null || true)
+          fi
+
+          {
+            echo "### Upstream Sync Ready (\`nowanti/eave@${UPSTREAM_SHORT}\`)"
+            echo ""
+            echo "$VERIFY_NOTE"
+            echo ""
+            if [ -n "$PR_URL" ]; then
+              echo "- **Pull Request**: $PR_URL"
+            else
+              echo "- **Next step**: [Click here to review & create the Pull Request]($COMPARE_URL)"
+              echo ""
+              echo "> Tip: To have this workflow open PRs automatically next time, enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$VERIFY_OUTCOME" != "success" ]; then
+            echo "::error::Verification failed against your routes.config.ts. Review branch '$SYNC_BRANCH' ($COMPARE_URL) before merging."
+            exit 1
+          fi

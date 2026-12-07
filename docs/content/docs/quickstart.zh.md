@@ -115,8 +115,23 @@ npm run deploy             # 使用 cf deploy 发布 Worker 与路由触发器
 
 由于用户自定义配置全部集中在 **`routes.config.ts`** 这一个文件里，升级 EAVE 核心代码时可以完全不碰你的配置：
 
+### 方式 A：纯云端一键升级（Use this template 私有仓库默认推荐） {#upgrading-cloud}
+
+模板仓库已内置 `.github/workflows/sync-upstream.yml`（仅手动触发，不会自动乱跑，无需任何额外 Secret）：
+
+1. 打开你自己的私有仓库 → **Actions** → 左侧选择 **Sync Upstream EAVE** → 点击 **Run workflow**（默认同步上游 `main`，也可按需填写指定 Tag / Commit）。
+2. 工作流会自动拉取 `nowanti/eave` 最新核心源码（`src/`、`sdk/`、`scripts/`、`test/` 与构建配置），**绝不修改你的 `routes.config.ts`**，并针对你的配置自动跑完 `check:config`、`typecheck`、`test` 与 `build`。
+3. 同步结果会推送到 `chore/sync-upstream` 分支并自动创建 Pull Request（若仓库尚未开启「允许 Actions 创建 PR」，工作流摘要页和仓库顶部都会给出**一键创建 PR** 链接）。
+4. 确认检查通过后点击 **Merge pull request**，**Cloudflare Workers Builds 会自动触发部署新版上线！**
+{.steps}
+
+> [!TIP] 想让工作流每次直接自动建好 PR？
+> 在你私有仓库的 **Settings → Actions → General → Workflow permissions** 勾选 **Allow GitHub Actions to create and approve pull requests** 即可（不勾选也完全不影响使用，工作流会直接给出对比链接）。
+
+### 方式 B：公开 Fork 或本地命令行升级 {#upgrading-other}
+
 - **如果你是通过公开 Fork 创建的仓库**：直接在 GitHub 仓库页点击 **Sync fork → Update branch**，Workers Builds 会自动触发重新部署。
-- **如果你是通过 Use this template 创建的私有仓库**：克隆你的私有仓库到本地后，仅拉取上游核心源码文件（完全保留你的 `routes.config.ts`），推送后即由 Workers Builds 自动更新上线：
+- **如果你更习惯本地 Git 命令行**：
 
   ```bash
   git remote add upstream https://github.com/nowanti/eave.git 2>/dev/null || true

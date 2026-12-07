@@ -105,9 +105,10 @@ const url = await signUrl({
 
 Both `paths` overrides and `scopePrefix` enforce path-segment boundaries (e.g. `/covers` matches `/covers` and `/covers/...`, never `/covers-private/...`).
 
-## GitHub Actions CI
+## GitHub Actions CI & Cloud Upstream Sync
 
-`.github/workflows/ci.yml` runs `check:config`, `typecheck`, `test`, and `build` on every push and pull request with **no secrets required**. Actual Worker deployments are handled by Cloudflare Workers Builds (or local `npm run deploy`).
+- `.github/workflows/ci.yml` runs `check:config`, `typecheck`, `test`, and `build` on every push and pull request with **no secrets required**. Actual Worker deployments are handled by Cloudflare Workers Builds (or local `npm run deploy`).
+- `.github/workflows/sync-upstream.yml` lets private template repos upgrade in one click (**Actions → Sync Upstream EAVE → Run workflow**): it pulls the latest core files from `nowanti/eave` without touching `routes.config.ts`, verifies your config, and prepares a PR on `chore/sync-upstream`.
 
 ## Documentation Site (OINK + Cloudflare Workers)
 

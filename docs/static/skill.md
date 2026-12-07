@@ -70,4 +70,4 @@ npm test
 npm run build
 ```
 
-Push to `main` for automatic deployment via Cloudflare Workers Builds (Build: `npm run check:config && npm run build`, Deploy: `npm run deploy`), or run `npm run deploy` locally.
+Push to `main` for automatic deployment via Cloudflare Workers Builds (Build: `npm run check:config && npm run build`, Deploy: `npm run deploy`), or run `npm run deploy` locally. Template-repo users can upgrade from upstream in one click via **Actions → Sync Upstream EAVE → Run workflow** (preserves `routes.config.ts`).

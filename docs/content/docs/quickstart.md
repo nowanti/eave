@@ -115,8 +115,23 @@ npm run deploy             # Deploy Worker, R2 bindings & route triggers
 
 Because all of your custom configuration lives exclusively in **`routes.config.ts`**, upgrading the gateway engine never touches your routes:
 
+### Option A: One-Click Cloud Sync (Default for Private Template Repos) {#upgrading-cloud}
+
+The template ships with `.github/workflows/sync-upstream.yml` (manual trigger only, zero extra secrets required):
+
+1. Open your repository → **Actions** → **Sync Upstream EAVE** → **Run workflow** (defaults to upstream `main`, or enter a specific tag/commit).
+2. The workflow fetches the latest core files (`src/`, `sdk/`, `scripts/`, `test/`, and build configs) from `nowanti/eave` **without modifying `routes.config.ts`**, then runs `check:config`, `typecheck`, `test`, and `build` against your config.
+3. Changes are pushed to `chore/sync-upstream` and opened as a Pull Request (or, if PR creation by Actions is disabled on your repo, the workflow summary provides a one-click **Compare & create PR** link).
+4. Review and click **Merge pull request** — **Cloudflare Workers Builds deploys the upgraded gateway automatically.**
+{.steps}
+
+> [!TIP] Want the workflow to open PRs automatically?
+> Enable **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests** in your repo (optional — the workflow still succeeds and prints a one-click compare link if disabled).
+
+### Option B: Public Fork or Local CLI Upgrade {#upgrading-other}
+
 - **Public Fork**: Click **Sync fork → Update branch** in GitHub — Workers Builds deploys the upgrade automatically.
-- **Private repo created via Use this template**: Fetch upstream core files into your repo without touching `routes.config.ts`, then push so Workers Builds deploys automatically:
+- **Local Git CLI**:
 
   ```bash
   git remote add upstream https://github.com/nowanti/eave.git 2>/dev/null || true
